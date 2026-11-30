@@ -104,8 +104,13 @@ export type Query = {
   locations: Array<Location>;
   /** Usuário autenticado */
   me: User;
-  /** Veículos da frota, ordenados por marca e modelo */
+  /** Veículos disponíveis da frota, opcionalmente filtrados por categoria, ordenados por marca e modelo */
   vehicles: Array<Vehicle>;
+};
+
+
+export type QueryVehiclesArgs = {
+  categoryId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Dados para cadastro com email e senha */

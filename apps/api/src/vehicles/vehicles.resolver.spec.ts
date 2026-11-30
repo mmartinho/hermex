@@ -1,10 +1,10 @@
 /**
  * Autor(es): Marcus Antonio Martinho Silva <marcus.antonio.martinho.silva@gmail.com>, Claude Code
  * Data Criação: 2026-11-25
- * Data Atualização: 2026-11-25
- * Descrição: Testes unitários do VehiclesResolver: consulta com a categoria incluída e em
- *   ordem determinística, retorno dos campos de imagem, categoria e transmissão e conversão
- *   da diária para número.
+ * Data Atualização: 2026-11-30
+ * Descrição: Testes unitários do VehiclesResolver: filtro no banco por disponibilidade e
+ *   categoria, consulta com a categoria incluída e em ordem determinística, retorno dos campos
+ *   de imagem, categoria e transmissão e conversão da diária para número.
  */
 import { Prisma } from '../generated/prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -55,9 +55,46 @@ describe('VehiclesResolver', () => {
 
       expect(prisma.vehicle.findMany).toHaveBeenCalledTimes(1);
       expect(prisma.vehicle.findMany).toHaveBeenCalledWith({
+        where: { available: true },
         include: { category: true },
         orderBy: [{ brand: 'asc' }, { model: 'asc' }],
       });
+    });
+
+    it('filtra no banco pela categoria, mantendo só os disponíveis', async () => {
+      prisma.vehicle.findMany.mockResolvedValue([makeVehicle()]);
+
+      const [vehicle] = await resolver.vehicles('category-hatch');
+
+      expect(prisma.vehicle.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.vehicle.findMany).toHaveBeenCalledWith({
+        where: { available: true, categoryId: 'category-hatch' },
+        include: { category: true },
+        orderBy: [{ brand: 'asc' }, { model: 'asc' }],
+      });
+      expect(vehicle.category).toMatchObject({ id: 'category-hatch', name: 'Hatch' });
+    });
+
+    it.each([null, ''])('trata categoryId %p como omitido', async (categoryId) => {
+      prisma.vehicle.findMany.mockResolvedValue([]);
+
+      await resolver.vehicles(categoryId);
+
+      expect(prisma.vehicle.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.vehicle.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { available: true } }),
+      );
+    });
+
+    it('devolve lista vazia, sem erro, para uma categoria inexistente', async () => {
+      prisma.vehicle.findMany.mockResolvedValue([]);
+
+      await expect(resolver.vehicles('inexistente')).resolves.toEqual([]);
+
+      expect(prisma.vehicle.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.vehicle.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { available: true, categoryId: 'inexistente' } }),
+      );
     });
 
     it('devolve imageUrl, category e transmission junto dos campos anteriores', async () => {

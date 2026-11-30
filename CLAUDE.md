@@ -28,6 +28,7 @@ Os scripts da raiz usam `--filter`, então não é preciso entrar nas pastas.
 - Build: `pnpm build` (shared → api → web)
 - Qualidade: `pnpm lint`, `pnpm typecheck`, `pnpm format` / `pnpm format:check`
 - Storybook (só web): `pnpm storybook` (:6006), `pnpm build:storybook` (saída em `apps/web/storybook-static`, ignorada)
+- Acessibilidade (só web): `pnpm a11y <url...>` roda o axe (`@axe-core/cli`, regras WCAG 2.0–2.2 A/AA + best-practice) numa página já servida (ex.: `pnpm a11y http://localhost:3000/login`) e sai com código 1 se houver violação. Rotas privadas exigem sessão e o CLI não faz login: teste-as no navegador. Pré-requisito, uma vez por máquina: `pnpm dlx browser-driver-manager install chrome`, que baixa Chrome for Testing + chromedriver da mesma versão em `~/.browser-driver-manager` (o CLI lê de lá; o build do pacote `chromedriver` fica desligado em `allowBuilds`)
 - Testes (só a API tem Jest): `pnpm test:api`; um arquivo/teste: `pnpm api test auth.service` ou `pnpm api test -t "nome do teste"`
 - Prisma: `pnpm db:migrate --name <nome>` (sem `--`: com ele o Prisma ignora o nome e trava no prompt interativo), `db:generate`, `db:studio`, `db:deploy`. O client gerado fica em `apps/api/src/generated/prisma` (não editar à mão)
 - Comando arbitrário num pacote: `pnpm web <cmd>`, `pnpm api <cmd>`, `pnpm shared <cmd>`
@@ -50,6 +51,59 @@ O schema é **code-first**: a API gera `apps/api/src/schema.gql` ao subir. O fro
 - Tailwind 4: o Next usa `@tailwindcss/turbopack`; o Storybook usa `@tailwindcss/vite` (em `.storybook/main.ts`). Ao usar `outline-none` + `focus-visible:outline-*`, declare também `focus-visible:outline-solid`.
 - Rotas em grupos `(public)` e `(private)`; o grupo privado é protegido por layout + `src/proxy.ts`.
 - Next 16: `proxy.ts` substitui `middleware.ts`, e **Cache Components está ativo** — leituras de sessão/dados dinâmicos devem ficar sob `<Suspense>`.
+
+## Subagents (`.claude/agents/`)
+
+- `backend-api` (apps/api) e `frontend-web` (apps/web) implementam; `code-reviewer` revisa e não edita código.
+- O `backend-api` e o `frontend-web` recebem do Agente Líder (sessão principal) o id/link da issue do Linear e **sempre planejam primeiro**, com as skills `plan-backend-issue-from-linear` e `plan-frontend-issue-from-linear`, respectivamente: escrevem o plano em `plans/` e devolvem o resumo com as perguntas em aberto. O líder leva o plano ao usuário e, só com aprovação explícita, retoma o mesmo subagent via `SendMessage` (com as respostas) para implementar. Status/comentário no Linear e commit continuam com o líder.
+- Toda entrega de um subagent implementador passa pelo `code-reviewer` antes de seguir (validação final, commit, status no Linear). Informe ao revisor qual subagent fez o trabalho e o plano/issue.
+- Veredito **APROVADO**: o subagent/fluxo prossegue. **CORREÇÕES NECESSÁRIAS**: repasse a "Mensagem para o subagent" do relatório, sem editar, ao mesmo subagent (via `SendMessage`, mantendo o contexto dele) e, após a correção, chame o revisor de novo.
+- No máximo 3 rodadas de correção; se ainda houver achados, ou se um achado exigir decisão de produto/design (ex.: cores do design system), pare e leve ao usuário.
+
+### Fluxo do time de agentes
+
+```mermaid
+flowchart TD
+    U([Usuário]) -- "issue do Linear (id/link)" --> L
+
+    subgraph Lider["Agente Líder (sessão principal)"]
+        L[Recebe a issue e escolhe o especialista<br/>apps/api → backend-api · apps/web → frontend-web]
+        AP{Usuário aprova<br/>o plano?}
+        IP[Move a issue para In Progress]
+        CNT{Rodada de<br/>correção ≤ 3?}
+        FIM[Move a issue para In Review + comentário<br/>commit · PR se pedido]
+    end
+
+    subgraph Especialista["backend-api / frontend-web"]
+        P[Fase 1 · Planejamento<br/>skill plan-backend/frontend-issue-from-linear<br/>passos 0–3 back / 0–4 front<br/>só leitura + plano em plans/ AGUARDANDO APROVAÇÃO]
+        I[Fase 2 · Execução<br/>plano APROVADO → implementa, testa,<br/>valida no navegador se front e confere a spec<br/>plano IMPLEMENTADO]
+        C[Aplica as correções do revisor]
+    end
+
+    subgraph Revisor["code-reviewer (só lê e verifica)"]
+        R{Veredito}
+    end
+
+    L -- "Agent: id/link da issue" --> P
+    P -- "resumo do plano + perguntas em aberto" --> L
+    L -- "apresenta plano e perguntas" --> U
+    U -- "resposta" --> AP
+    AP -- "ajustes pedidos<br/>SendMessage" --> P
+    AP -- "aprovado + respostas" --> IP
+    IP -- "SendMessage: pode implementar" --> I
+    I -- "relatório de entrega<br/>(subagent não chama subagent)" --> L
+    L -- "Agent: repassa a implementação<br/>(subagent + plano/issue + arquivos)" --> R
+    R -- "CORREÇÕES NECESSÁRIAS" --> CNT
+    CNT -- "sim · repassa a mensagem<br/>sem editar (SendMessage)" --> C
+    C -- "nova entrega" --> R
+    CNT -- "não, ou decisão de<br/>produto/design" --> U
+    R -- "APROVADO" --> FIM
+    FIM -- "entrega concluída" --> U
+```
+
+Subagents não invocam outros subagents (não têm a ferramenta `Agent`): toda passagem entre especialista e revisor é feita pelo líder, que recebe o relatório de entrega e chama o `code-reviewer`.
+
+Quando a issue envolve web e API, o líder planeja primeiro com o `backend-api` (contrato GraphQL), roda `pnpm codegen` após a entrega da API e só então segue com o `frontend-web`. O `frontend-web` registra no plano o contrato de API que estiver faltando.
 
 ## Restrições de versão (não "atualizar" sem checar)
 - **Nest 11** e **GraphQL Codegen CLI 7 + client-preset 5** são mantidos por decisão do projeto. O motivo original (Nest CLI 12 e Codegen CLI > 7 quebravam no Node 22.13 com `ERR_REQUIRE_CYCLE_MODULE`) deixou de existir com o Node 24 (Nest CLI 12 e Codegen CLI 8 iniciam normalmente nele), mas a migração para Nest 12 / Codegen 8 não foi feita nem validada — não atualizar sem pedido explícito.
