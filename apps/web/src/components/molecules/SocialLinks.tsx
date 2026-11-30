@@ -1,7 +1,7 @@
 /**
  * Autor(es): Marcus Antonio Martinho Silva <marcus.antonio.martinho.silva@gmail.com>, Claude Code
  * Data Criação: 2026-11-20
- * Data Atualização: 2026-11-20
+ * Data Atualização: 2026-11-30
  * Descrição: Molécula SocialLinks. Lista de ícones (32×32) com link para as redes sociais da
  *   Hermex — WhatsApp, Instagram e TikTok — usando os SVGs exportados do Figma (rodapé).
  */
@@ -47,7 +47,8 @@ export function SocialLinks({ links, className }: SocialLinksProps) {
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Hermex no ${name}`}
+              // G201: avisa no nome acessível que o link abre em nova aba.
+              aria-label={`Hermex no ${name} (abre em nova aba)`}
               className="block rounded transition-opacity outline-none hover:opacity-80 focus-visible:outline-1 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               <Image src={icon} alt="" width={32} height={32} unoptimized />
