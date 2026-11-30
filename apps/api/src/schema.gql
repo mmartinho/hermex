@@ -84,8 +84,13 @@ type Query {
   """Usuário autenticado"""
   me: User!
 
-  """Veículos da frota, ordenados por marca e modelo"""
-  vehicles: [Vehicle!]!
+  """
+  Veículos disponíveis da frota, opcionalmente filtrados por categoria, ordenados por marca e modelo
+  """
+  vehicles(
+    """Id da categoria; omitido, retorna os veículos disponíveis de todas"""
+    categoryId: ID
+  ): [Vehicle!]!
 }
 
 """Dados para cadastro com email e senha"""
