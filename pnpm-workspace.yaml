@@ -1,6 +1,6 @@
 # Autor(es): Marcus Antonio Martinho Silva <marcus.antonio.martinho.silva@gmail.com>, Claude Code
 # Data Criação: 2026-11-19
-# Data Atualização: 2026-11-19
+# Data Atualização: 2026-11-30
 # Descrição: Definição do workspace PNPM do monorepo Hermex. Lista os pacotes
 #   (apps e packages) e quais dependências podem executar scripts de build.
 
@@ -17,3 +17,7 @@ allowBuilds:
   '@apollo/protobufjs': false
   sharp: false
   unrs-resolver: false
+  # Dependência do @axe-core/cli. O driver que o pacote baixaria (~154) não
+  # acompanha o Chrome instalado; o `pnpm a11y` usa o Chrome for Testing e o
+  # chromedriver pareados pelo `browser-driver-manager` (ver CLAUDE.md).
+  chromedriver: false

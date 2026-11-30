@@ -28,6 +28,7 @@ Os scripts da raiz usam `--filter`, então não é preciso entrar nas pastas.
 - Build: `pnpm build` (shared → api → web)
 - Qualidade: `pnpm lint`, `pnpm typecheck`, `pnpm format` / `pnpm format:check`
 - Storybook (só web): `pnpm storybook` (:6006), `pnpm build:storybook` (saída em `apps/web/storybook-static`, ignorada)
+- Acessibilidade (só web): `pnpm a11y <url...>` roda o axe (`@axe-core/cli`, regras WCAG 2.0–2.2 A/AA + best-practice) numa página já servida (ex.: `pnpm a11y http://localhost:3000/login`) e sai com código 1 se houver violação. Rotas privadas exigem sessão e o CLI não faz login: teste-as no navegador. Pré-requisito, uma vez por máquina: `pnpm dlx browser-driver-manager install chrome`, que baixa Chrome for Testing + chromedriver da mesma versão em `~/.browser-driver-manager` (o CLI lê de lá; o build do pacote `chromedriver` fica desligado em `allowBuilds`)
 - Testes (só a API tem Jest): `pnpm test:api`; um arquivo/teste: `pnpm api test auth.service` ou `pnpm api test -t "nome do teste"`
 - Prisma: `pnpm db:migrate --name <nome>` (sem `--`: com ele o Prisma ignora o nome e trava no prompt interativo), `db:generate`, `db:studio`, `db:deploy`. O client gerado fica em `apps/api/src/generated/prisma` (não editar à mão)
 - Comando arbitrário num pacote: `pnpm web <cmd>`, `pnpm api <cmd>`, `pnpm shared <cmd>`

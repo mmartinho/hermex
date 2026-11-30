@@ -43,7 +43,8 @@
     "codegen": "pnpm --filter web codegen",
     "web": "pnpm --filter web",
     "api": "pnpm --filter api",
-    "shared": "pnpm --filter @hermex/shared"
+    "shared": "pnpm --filter @hermex/shared",
+    "a11y": "pnpm --filter web a11y"
   },
   "devDependencies": {
     "eslint-config-prettier": "^10.1.8",
